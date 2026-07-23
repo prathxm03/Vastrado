@@ -332,6 +332,14 @@ export const ordersApi = {
         return response as Order[];
     },
 
+    async getOrder(orderId: string): Promise<Order> {
+        const response = await apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
+            method: "GET",
+        });
+
+        return response as Order;
+    },
+
     async listAllOrders(): Promise<Order[]> {
         const response = await apiFetch("/orders", {
             method: "GET",
