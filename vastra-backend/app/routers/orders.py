@@ -44,6 +44,15 @@ def create_order(payload: CreateOrderRequest, db: Session = Depends(get_db), use
     return OrderCreateResponse(id=order.id, status=order.status, createdAt=order.created_at)
 
 
+@router.get("", response_model=list[OrderOut])
+def list_all_orders(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.admin, UserRole.shopkeeper)),
+):
+    orders = db.query(Order).order_by(Order.created_at.desc()).all()
+    return [order_to_out(o) for o in orders]
+
+
 @router.get("/my", response_model=list[OrderOut])
 def my_orders(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     orders = db.query(Order).filter(Order.customer_id == user.id).order_by(Order.created_at.desc()).all()

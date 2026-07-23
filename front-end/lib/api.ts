@@ -52,7 +52,7 @@ export interface Order {
     shipping: number;
     tax: number;
     customerId: string;
-    status: string;
+    status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
     createdAt: string;
 }
 
@@ -77,7 +77,7 @@ interface CreateOrderItem {
 
 interface CreateOrderResponse {
     id: string;
-    status: string;
+    status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
     createdAt: string;
 }
 
@@ -213,6 +213,30 @@ export const productsApi = {
 
         return response as Product;
     },
+
+    async create(product: Omit<Product, 'id'>): Promise<Product> {
+        const response = await apiFetch("/products", {
+            method: "POST",
+            body: JSON.stringify(product),
+        });
+
+        return response as Product;
+    },
+
+    async update(id: string, updates: Partial<Product>): Promise<Product> {
+        const response = await apiFetch(`/products/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify(updates),
+        });
+
+        return response as Product;
+    },
+
+    async delete(id: string): Promise<void> {
+        await apiFetch(`/products/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+        });
+    },
 };
 
 export const cartApi = {
@@ -306,6 +330,23 @@ export const ordersApi = {
         });
 
         return response as Order[];
+    },
+
+    async listAllOrders(): Promise<Order[]> {
+        const response = await apiFetch("/orders", {
+            method: "GET",
+        });
+
+        return response as Order[];
+    },
+
+    async updateOrderStatus(orderId: string, status: string): Promise<Order> {
+        const response = await apiFetch(`/orders/${encodeURIComponent(orderId)}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status }),
+        });
+
+        return response as Order;
     },
 };
 

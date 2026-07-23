@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Heart, ArrowRight } from 'lucide-react'
 
 export default function WishlistPage() {
-  const { wishlist, products } = useStore()
-  const wishlistProducts = products.filter((p) => wishlist.includes(p.id))
+  const { wishlist } = useStore()
+  const wishlistProducts = wishlist
 
   return (
     <div className="min-h-screen bg-background">

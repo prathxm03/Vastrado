@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
 import { useStore } from '@/lib/store'
+import { ProductCard } from '@/components/product-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -349,13 +350,10 @@ export default function ProfilePage() {
                       </Link>
                     </div>
                   ) : (
-                    <div className="text-center py-6">
-                      <p className="text-muted-foreground mb-4">
-                        You have {wishlist.length} items in your wishlist
-                      </p>
-                      <Link href="/wishlist">
-                        <Button>View Wishlist</Button>
-                      </Link>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-left">
+                      {wishlist.map((product) => (
+                        <ProductCard key={product.id} product={product} />
+                      ))}
                     </div>
                   )}
                 </CardContent>

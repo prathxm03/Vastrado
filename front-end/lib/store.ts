@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { authApi, cartApi, ordersApi, productsApi, usersApi, type AuthResponse } from './api'
+import { authApi, cartApi, ordersApi, productsApi, usersApi, wishlistApi, type AuthResponse } from './api'
 import { Product, User, Order, Role } from './types'
 
 export interface CartItem extends Product {
@@ -50,8 +50,9 @@ interface StoreState {
     isAuthenticated: boolean
 
     // Wishlist
-    wishlist: string[]
-    toggleWishlist: (productId: string) => void
+    wishlist: Product[]
+    loadWishlist: () => Promise<void>
+    toggleWishlist: (productId: string) => Promise<void>
     isInWishlist: (productId: string) => boolean
 
     // Products & Orders (admin)
@@ -59,10 +60,10 @@ interface StoreState {
     productsLoading: boolean
     productsError: string | null
     loadProducts: (filters?: ProductFilters) => Promise<void>
-    addProduct: (p: Product) => void
-    updateProduct: (id: string, updates: Partial<Product>) => void
-    updateProductPrice: (id: string, price: number) => void
-    removeProduct: (id: string) => void
+    addProduct: (p: Product) => Promise<void>
+    updateProduct: (id: string, updates: Partial<Product>) => Promise<void>
+    updateProductPrice: (id: string, price: number) => Promise<void>
+    removeProduct: (id: string) => Promise<void>
 
     orders: Order[]
     ordersLoading: boolean
@@ -72,8 +73,7 @@ interface StoreState {
         shippingAddress: ShippingAddress,
         paymentMethod?: string
     ) => Promise<CreateOrderResponse | null>
-    addOrder: (order: Order) => void
-    updateOrderStatus: (orderId: string, status: Order['status']) => void
+    updateOrderStatus: (orderId: string, status: Order['status']) => Promise<void>
 
     // Temporary users storage until DB connected
     users: User[]
@@ -176,7 +176,7 @@ export const useStore = create<StoreState>()(
                         authError: null,
                     })
 
-                    await Promise.all([get().loadCart(), get().loadOrders()])
+                    await Promise.all([get().loadCart(), get().loadOrders(), get().loadWishlist()])
                     return true
                 } catch (error) {
                     clearStoredToken()
@@ -187,6 +187,7 @@ export const useStore = create<StoreState>()(
                         authError: getErrorMessage(error),
                         cart: [],
                         orders: [],
+                        wishlist: [],
                         cartLoading: false,
                         ordersLoading: false,
                     })
@@ -206,7 +207,7 @@ export const useStore = create<StoreState>()(
                         authError: null,
                     })
 
-                    await Promise.all([get().loadCart(), get().loadOrders()])
+                    await Promise.all([get().loadCart(), get().loadOrders(), get().loadWishlist()])
                     return true
                 } catch (error) {
                     clearStoredToken()
@@ -217,6 +218,7 @@ export const useStore = create<StoreState>()(
                         authError: getErrorMessage(error),
                         cart: [],
                         orders: [],
+                        wishlist: [],
                         cartLoading: false,
                         ordersLoading: false,
                     })
@@ -232,6 +234,7 @@ export const useStore = create<StoreState>()(
                     authError: null,
                     cart: [],
                     orders: [],
+                    wishlist: [],
                     cartError: null,
                     ordersError: null,
                 })
@@ -403,15 +406,43 @@ export const useStore = create<StoreState>()(
 
             // Wishlist
             wishlist: [],
-            toggleWishlist: (productId) => {
-                set((state) => ({
-                    wishlist: state.wishlist.includes(productId)
-                        ? state.wishlist.filter((id) => id !== productId)
-                        : [...state.wishlist, productId],
-                }))
+            loadWishlist: async () => {
+                if (!getStoredToken()) return
+                try {
+                    const response = await wishlistApi.getWishlist()
+                    set({ wishlist: response })
+                } catch (error) {
+                    console.error('Failed to load wishlist:', error)
+                }
+            },
+            toggleWishlist: async (productId) => {
+                const previousWishlist = get().wishlist
+                const isIn = previousWishlist.some((p) => p.id === productId)
+                let nextWishlist: Product[]
+
+                if (isIn) {
+                    nextWishlist = previousWishlist.filter((p) => p.id !== productId)
+                } else {
+                    const product = get().products.find((p) => p.id === productId)
+                    if (!product) return
+                    nextWishlist = [...previousWishlist, product]
+                }
+
+                set({ wishlist: nextWishlist })
+
+                try {
+                    if (isIn) {
+                        await wishlistApi.removeFromWishlist(productId)
+                    } else {
+                        await wishlistApi.addToWishlist(productId)
+                    }
+                } catch (error) {
+                    set({ wishlist: previousWishlist })
+                    console.error('Failed to toggle wishlist:', error)
+                }
             },
             isInWishlist: (productId) => {
-                return get().wishlist.includes(productId)
+                return get().wishlist.some((p) => p.id === productId)
             },
 
             // Products & Orders
@@ -435,17 +466,46 @@ export const useStore = create<StoreState>()(
                     })
                 }
             },
-            addProduct: (p) => {
-                set((state) => ({ products: [...state.products, p] }))
+            addProduct: async (p) => {
+                try {
+                    const { id, ...payload } = p
+                    const created = await productsApi.create(payload)
+                    set((state) => ({ products: [...state.products, created] }))
+                } catch (error) {
+                    console.error('Failed to add product:', error)
+                    throw error
+                }
             },
-            updateProduct: (id, updates) => {
-                set((state) => ({ products: state.products.map((p) => p.id === id ? { ...p, ...updates } : p) }))
+            updateProduct: async (id, updates) => {
+                try {
+                    const updated = await productsApi.update(id, updates)
+                    set((state) => ({
+                        products: state.products.map((p) => (p.id === id ? updated : p)),
+                    }))
+                } catch (error) {
+                    console.error('Failed to update product:', error)
+                    throw error
+                }
             },
-            updateProductPrice: (id, price) => {
-                set((state) => ({ products: state.products.map((p) => p.id === id ? { ...p, price } : p) }))
+            updateProductPrice: async (id, price) => {
+                try {
+                    const updated = await productsApi.update(id, { price })
+                    set((state) => ({
+                        products: state.products.map((p) => (p.id === id ? updated : p)),
+                    }))
+                } catch (error) {
+                    console.error('Failed to update product price:', error)
+                    throw error
+                }
             },
-            removeProduct: (id) => {
-                set((state) => ({ products: state.products.filter((p) => p.id !== id) }))
+            removeProduct: async (id) => {
+                try {
+                    await productsApi.delete(id)
+                    set((state) => ({ products: state.products.filter((p) => p.id !== id) }))
+                } catch (error) {
+                    console.error('Failed to remove product:', error)
+                    throw error
+                }
             },
 
             orders: [],
@@ -455,7 +515,11 @@ export const useStore = create<StoreState>()(
                 set({ ordersLoading: true, ordersError: null })
 
                 try {
-                    const response = await ordersApi.getMyOrders()
+                    const user = get().user
+                    const isAdmin = user && (user.role === 'admin' || user.role === 'shopkeeper')
+                    const response = isAdmin
+                        ? await ordersApi.listAllOrders()
+                        : await ordersApi.getMyOrders()
                     set({
                         orders: response as Order[],
                         ordersLoading: false,
@@ -509,11 +573,16 @@ export const useStore = create<StoreState>()(
                     return null
                 }
             },
-            addOrder: (order) => {
-                set((state) => ({ orders: [order, ...state.orders] }))
-            },
-            updateOrderStatus: (orderId, status) => {
-                set((state) => ({ orders: state.orders.map((o) => o.id === orderId ? { ...o, status } : o) }))
+            updateOrderStatus: async (orderId, status) => {
+                try {
+                    const updated = await ordersApi.updateOrderStatus(orderId, status)
+                    set((state) => ({
+                        orders: state.orders.map((o) => (o.id === orderId ? updated : o)),
+                    }))
+                } catch (error) {
+                    console.error('Failed to update order status:', error)
+                    throw error
+                }
             },
 
             // Temporary users storage until DB connected
@@ -540,12 +609,18 @@ export const useStore = create<StoreState>()(
             partialize: (state) => ({
                 wishlist: state.wishlist,
             }),
-            migrate: (persistedState) => ({
-                wishlist:
-                    persistedState && typeof persistedState === 'object' && 'wishlist' in persistedState && Array.isArray((persistedState as { wishlist?: unknown }).wishlist)
-                        ? (persistedState as { wishlist: string[] }).wishlist
-                        : [],
-            }),
+            migrate: (persistedState) => {
+                const persisted = persistedState as { wishlist?: any[] } | undefined
+                if (persisted && Array.isArray(persisted.wishlist)) {
+                    const allObjects = persisted.wishlist.every(
+                        (item) => item && typeof item === 'object' && 'id' in item
+                    )
+                    if (allObjects) {
+                        return { wishlist: persisted.wishlist }
+                    }
+                }
+                return { wishlist: [] }
+            },
         }
     )
 )
@@ -568,6 +643,7 @@ async function bootstrapStore() {
             authError: null,
             cart: [],
             orders: [],
+            wishlist: [],
             cartLoading: false,
             cartError: null,
             ordersLoading: false,
@@ -587,7 +663,7 @@ async function bootstrapStore() {
             authError: null,
         })
 
-        await Promise.all([state.loadCart(), state.loadOrders()])
+        await Promise.all([state.loadCart(), state.loadOrders(), state.loadWishlist()])
     } catch {
         clearStoredToken()
         useStore.setState({
@@ -597,6 +673,7 @@ async function bootstrapStore() {
             authError: null,
             cart: [],
             orders: [],
+            wishlist: [],
             cartLoading: false,
             cartError: null,
             ordersLoading: false,

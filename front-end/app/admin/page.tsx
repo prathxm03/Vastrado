@@ -13,11 +13,13 @@ export default function AdminPage() {
   const [newName, setNewName] = useState('')
   const [newPrice, setNewPrice] = useState('')
   const [tab, setTab] = useState<'overview'|'products'|'orders'|'users'>('overview')
+  const [error, setError] = useState('')
 
   const isAdmin = user && (user.role === 'admin' || user.role === 'shopkeeper')
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!user) return
+    setError('')
     const id = String(Date.now())
     const p = {
       id,
@@ -37,9 +39,13 @@ export default function AdminPage() {
       sellerId: user.id,
       sellerName: user.name,
     }
-    addProduct(p)
-    setNewName('')
-    setNewPrice('')
+    try {
+      await addProduct(p)
+      setNewName('')
+      setNewPrice('')
+    } catch (err: any) {
+      setError(err?.message || 'Failed to add product')
+    }
   }
 
   if (!isAdmin) {
@@ -67,6 +73,13 @@ export default function AdminPage() {
           <Button variant={tab==='orders' ? 'default' : 'ghost'} onClick={() => setTab('orders')}>Orders</Button>
           <Button variant={tab==='users' ? 'default' : 'ghost'} onClick={() => setTab('users')}>Users</Button>
         </div>
+
+        {error && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-600 rounded-md text-sm flex justify-between items-center">
+            <span>{error}</span>
+            <button onClick={() => setError('')} className="font-bold hover:text-red-800 text-lg">×</button>
+          </div>
+        )}
 
         {tab === 'overview' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
@@ -108,15 +121,38 @@ export default function AdminPage() {
                   <div className="text-sm text-muted-foreground">Seller: {p.sellerName || '—'}</div>
                   <div className="text-sm text-muted-foreground">₹{p.price}</div>
                   <div className="mt-3 flex gap-2">
-                    <Button onClick={() => {
+                    <Button onClick={async () => {
                       const next = prompt('New price', String(p.price))
-                      if (next) updateProductPrice(p.id, Number(next))
+                      if (next) {
+                        setError('')
+                        try {
+                          await updateProductPrice(p.id, Number(next))
+                        } catch (err: any) {
+                          setError(err?.message || 'Failed to update price')
+                        }
+                      }
                     }}>Edit Price</Button>
-                    <Button onClick={() => {
+                    <Button onClick={async () => {
                       const newName = prompt('New name', p.name)
-                      if (newName) updateProduct(p.id, { name: newName })
+                      if (newName) {
+                        setError('')
+                        try {
+                          await updateProduct(p.id, { name: newName })
+                        } catch (err: any) {
+                          setError(err?.message || 'Failed to update name')
+                        }
+                      }
                     }}>Edit</Button>
-                    <Button variant="destructive" onClick={() => { if (confirm('Delete product?')) removeProduct(p.id) }}>Delete</Button>
+                    <Button variant="destructive" onClick={async () => {
+                      if (confirm('Delete product?')) {
+                        setError('')
+                        try {
+                          await removeProduct(p.id)
+                        } catch (err: any) {
+                          setError(err?.message || 'Failed to delete product')
+                        }
+                      }
+                    }}>Delete</Button>
                   </div>
                 </div>
               ))}
@@ -136,7 +172,18 @@ export default function AdminPage() {
                     <div className="text-sm text-muted-foreground">{o.items.length} items • ₹{o.total} • Customer: {o.customerId}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <select value={o.status} onChange={(e) => updateOrderStatus(o.id, e.target.value as any)} className="rounded-md border px-2 py-1">
+                    <select
+                      value={o.status}
+                      onChange={async (e) => {
+                        setError('')
+                        try {
+                          await updateOrderStatus(o.id, e.target.value as any)
+                        } catch (err: any) {
+                          setError(err?.message || 'Failed to update order status')
+                        }
+                      }}
+                      className="rounded-md border px-2 py-1"
+                    >
                       <option value="pending">pending</option>
                       <option value="processing">processing</option>
                       <option value="shipped">shipped</option>
