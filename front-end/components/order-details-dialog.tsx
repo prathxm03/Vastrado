@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from 'react'
+import { ImageIcon } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -67,7 +68,7 @@ export function OrderDetailsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-6">
-        
+
         {/* Header */}
         <DialogHeader className="border-b pb-4 shrink-0 text-left">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -97,7 +98,7 @@ export function OrderDetailsDialog({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto py-4 space-y-6 text-left pr-1">
-          
+
           {/* Section 1: Products List */}
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-1.5 border-b pb-1">

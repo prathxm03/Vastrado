@@ -49,6 +49,8 @@ def add_item(payload: CartItemAdd, db: Session = Depends(get_db), user: User = D
 def update_item(item_id: str, payload: CartItemUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     item = db.get(CartItem, item_id)
     if not item or item.user_id != user.id:
+        item = db.query(CartItem).filter(CartItem.user_id == user.id, CartItem.product_id == item_id).first()
+    if not item:
         raise HTTPException(status_code=404, detail="Cart item not found")
     if payload.quantity < 1:
         raise HTTPException(status_code=400, detail="Quantity must be at least 1")
@@ -62,6 +64,8 @@ def update_item(item_id: str, payload: CartItemUpdate, db: Session = Depends(get
 def remove_item(item_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     item = db.get(CartItem, item_id)
     if not item or item.user_id != user.id:
+        item = db.query(CartItem).filter(CartItem.user_id == user.id, CartItem.product_id == item_id).first()
+    if not item:
         raise HTTPException(status_code=404, detail="Cart item not found")
     db.delete(item)
     db.commit()

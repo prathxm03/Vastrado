@@ -75,25 +75,28 @@ interface StoreState {
     ) => Promise<CreateOrderResponse | null>
     updateOrderStatus: (orderId: string, status: Order['status']) => Promise<void>
 
-    // Temporary users storage until DB connected
+    // Users (admin management)
     users: User[]
-    addUser: (u: User) => void
-    getUsers: () => User[]
-    updateUserRole: (id: string, role: Role) => void
-    removeUser: (id: string) => void
+    usersLoading: boolean
+    usersError: string | null
+    loadUsers: () => Promise<void>
+    updateUserRole: (id: string, role: Role) => Promise<void>
+    removeUser: (id: string) => Promise<void>
 }
 
 const matchesCartItem = (
     item: CartItem,
-    productId: string,
+    targetId: string,
     size?: string,
     color?: string
 ) => {
-    if (item.id !== productId) return false
+    const idMatch = item.id === targetId || (item as any).cartItemId === targetId || (item as any).productId === targetId
+    if (!idMatch) return false
     if (size !== undefined && item.selectedSize !== size) return false
     if (color !== undefined && item.selectedColor !== color) return false
     return true
 }
+
 
 const TOKEN_STORAGE_KEY = 'vastra_token'
 
@@ -585,21 +588,49 @@ export const useStore = create<StoreState>()(
                 }
             },
 
-            // Temporary users storage until DB connected
+            // Users (admin management)
             users: [],
-            addUser: (u: User) => {
-                set((state) => {
-                    const exists = state.users.find((x) => x.email === u.email)
-                    if (exists) return { users: state.users }
-                    return { users: [...state.users, u] }
+            usersLoading: false,
+            usersError: null,
+            loadUsers: async () => {
+                set({ usersLoading: true, usersError: null })
+
+                try {
+                    const response = await usersApi.listAll()
+                    set({
+                        users: response.map(normalizeUser),
+                        usersLoading: false,
+                        usersError: null,
+                    })
+                } catch (error) {
+                    set({
+                        usersLoading: false,
+                        usersError: getErrorMessage(error),
+                    })
+                }
+            },
+            updateUserRole: async (id, role) => {
+                const previousUsers = get().users
+                set({
+                    users: previousUsers.map((u) => (u.id === id ? { ...u, role } : u)),
                 })
+
+                try {
+                    await usersApi.updateRole(id, role as 'customer' | 'admin' | 'shopkeeper')
+                } catch (error) {
+                    set({ users: previousUsers, usersError: getErrorMessage(error) })
+                    console.error('Failed to update user role:', error)
+                    throw error
+                }
             },
-            getUsers: () => get().users,
-            updateUserRole: (id, role) => {
-                set((state) => ({ users: state.users.map(u => u.id === id ? { ...u, role } : u) }))
-            },
-            removeUser: (id) => {
-                set((state) => ({ users: state.users.filter(u => u.id !== id) }))
+            removeUser: async (id) => {
+                try {
+                    await usersApi.deleteUser(id)
+                    set((state) => ({ users: state.users.filter((u) => u.id !== id) }))
+                } catch (error) {
+                    console.error('Failed to remove user:', error)
+                    throw error
+                }
             },
         }),
         {

@@ -20,6 +20,10 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class UpdateUserRoleRequest(BaseModel):
+    role: str
+
+
 class SignupRequest(BaseModel):
     name: str
     email: str

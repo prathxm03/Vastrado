@@ -15,6 +15,7 @@ class CartItemUpdate(BaseModel):
 
 
 class CartItemOut(ProductOut):
+    cartItemId: str
     quantity: int
     selectedSize: str
     selectedColor: str
@@ -26,6 +27,7 @@ def cart_item_to_out(item) -> CartItemOut:
     product_out = product_to_out(item.product).model_dump()
     return CartItemOut(
         **product_out,
+        cartItemId=item.id,
         quantity=item.quantity,
         selectedSize=item.selected_size,
         selectedColor=item.selected_color,

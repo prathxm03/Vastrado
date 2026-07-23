@@ -367,4 +367,39 @@ export const usersApi = {
 
         return response as AuthResponse["user"];
     },
+
+    async listAll(): Promise<AuthResponse["user"][]> {
+        const response = await apiFetch("/users", {
+            method: "GET",
+        });
+
+        return response as AuthResponse["user"][];
+    },
+
+    async updateRole(userId: string, role: "customer" | "admin" | "shopkeeper"): Promise<AuthResponse["user"]> {
+        const response = await apiFetch(`/users/${encodeURIComponent(userId)}/role`, {
+            method: "PATCH",
+            body: JSON.stringify({ role }),
+        });
+
+        return response as AuthResponse["user"];
+    },
+
+    async deleteUser(userId: string): Promise<void> {
+        await apiFetch(`/users/${encodeURIComponent(userId)}`, {
+            method: "DELETE",
+        });
+    },
 };
+
+export const newsletterApi = {
+    async subscribe(email: string): Promise<{ id: string; email: string; message: string }> {
+        const response = await apiFetch("/newsletter/subscribe", {
+            method: "POST",
+            body: JSON.stringify({ email }),
+        });
+
+        return response as { id: string; email: string; message: string };
+    },
+};
+

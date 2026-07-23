@@ -19,8 +19,8 @@ import {
 } from '@/components/ui/alert-dialog'
 
 export default function AdminPage() {
-  const { user, products, removeProduct, orders, updateOrderStatus, users, getUsers, updateUserRole, removeUser } = useStore()
-  const [tab, setTab] = useState<'overview'|'products'|'orders'|'users'>('overview')
+  const { user, products, removeProduct, orders, updateOrderStatus, users, usersLoading, loadUsers, updateUserRole, removeUser } = useStore()
+  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'users'>('overview')
   const [error, setError] = useState('')
 
   // Modal Dialog States
@@ -32,6 +32,13 @@ export default function AdminPage() {
   const [isDeleting, setIsDeleting] = useState(false)
 
   const isAdmin = user && (user.role === 'admin' || user.role === 'shopkeeper')
+
+  React.useEffect(() => {
+    if (isAdmin) {
+      void loadUsers()
+    }
+  }, [isAdmin, loadUsers])
+
 
   const handleDeleteConfirm = async () => {
     if (!deletingProduct) return
@@ -68,10 +75,10 @@ export default function AdminPage() {
       <Header />
       <main className="container mx-auto px-4 py-16">
         <div className="flex gap-4 mb-6">
-          <Button variant={tab==='overview' ? 'default' : 'ghost'} onClick={() => setTab('overview')}>Overview</Button>
-          <Button variant={tab==='products' ? 'default' : 'ghost'} onClick={() => setTab('products')}>Products</Button>
-          <Button variant={tab==='orders' ? 'default' : 'ghost'} onClick={() => setTab('orders')}>Orders</Button>
-          <Button variant={tab==='users' ? 'default' : 'ghost'} onClick={() => setTab('users')}>Users</Button>
+          <Button variant={tab === 'overview' ? 'default' : 'ghost'} onClick={() => setTab('overview')}>Overview</Button>
+          <Button variant={tab === 'products' ? 'default' : 'ghost'} onClick={() => setTab('products')}>Products</Button>
+          <Button variant={tab === 'orders' ? 'default' : 'ghost'} onClick={() => setTab('orders')}>Orders</Button>
+          <Button variant={tab === 'users' ? 'default' : 'ghost'} onClick={() => setTab('users')}>Users</Button>
         </div>
 
         {error && (
@@ -93,7 +100,7 @@ export default function AdminPage() {
             </div>
             <div className="p-4 bg-card rounded-md">
               <div className="text-muted-foreground text-sm">Total Users</div>
-              <div className="text-2xl font-semibold">{getUsers().length}</div>
+              <div className="text-2xl font-semibold">{users.length}</div>
             </div>
           </div>
         )}
@@ -185,22 +192,24 @@ export default function AdminPage() {
 
         {tab === 'users' && (
           <div className="space-y-3">
-            {getUsers().length === 0 ? (
+            {usersLoading ? (
+              <p className="text-sm text-muted-foreground">Loading users...</p>
+            ) : users.length === 0 ? (
               <p className="text-sm text-muted-foreground">No users yet.</p>
             ) : (
-              getUsers().map((u) => (
+              users.map((u) => (
                 <div key={u.id} className="p-3 bg-white rounded-md flex justify-between items-center">
                   <div>
                     <div className="font-medium">{u.name} <span className="text-xs text-muted-foreground">({u.email})</span></div>
                     <div className="text-sm text-muted-foreground">ID: {u.id} • Role: {u.role || 'customer'}</div>
                   </div>
                   <div className="flex gap-2">
-                    <select value={u.role || 'customer'} onChange={(e) => updateUserRole(u.id, e.target.value as any)} className="rounded-md border px-2 py-1">
+                    <select value={u.role || 'customer'} onChange={(e) => { void updateUserRole(u.id, e.target.value as any).catch(() => { }) }} className="rounded-md border px-2 py-1">
                       <option value="customer">customer</option>
                       <option value="shopkeeper">shopkeeper</option>
                       <option value="admin">admin</option>
                     </select>
-                    <Button variant="destructive" onClick={() => { if (confirm('Remove user?')) removeUser(u.id) }}>Remove</Button>
+                    <Button variant="destructive" onClick={() => { if (confirm('Remove user?')) { void removeUser(u.id).catch((e) => alert(e instanceof Error ? e.message : 'Failed to remove user')) } }}>Remove</Button>
                   </div>
                 </div>
               ))

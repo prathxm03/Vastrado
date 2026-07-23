@@ -1,10 +1,46 @@
+'use client'
+
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { Facebook, Instagram, Twitter, Youtube, Mail, Phone, MapPin } from 'lucide-react'
+import { Facebook, Instagram, Twitter, Youtube, Mail, Phone, MapPin, CheckCircle2, Loader2 } from 'lucide-react'
+import { newsletterApi } from '@/lib/api'
 
 export function Footer() {
+  const [email, setEmail] = useState('')
+  const [isSubscribed, setIsSubscribed] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
+
+  useEffect(() => {
+    const stored = localStorage.getItem('vastra_newsletter_subscribed')
+    if (stored) {
+      setIsSubscribed(true)
+      setSuccessMsg('Subscribed! Thank you for subscribing.')
+    }
+  }, [])
+
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!email.trim()) return
+
+    setIsLoading(true)
+    setErrorMsg('')
+    try {
+      const res = await newsletterApi.subscribe(email.trim())
+      setIsSubscribed(true)
+      setSuccessMsg(res.message || 'Subscribed!')
+      localStorage.setItem('vastra_newsletter_subscribed', 'true')
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to subscribe. Please try again.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   return (
     <footer className="bg-secondary/50 mt-16">
       <div className="container mx-auto px-4 py-12">
@@ -128,10 +164,32 @@ export function Footer() {
             </ul>
             
             <h4 className="font-medium mb-2">Subscribe to our newsletter</h4>
-            <div className="flex gap-2">
-              <Input placeholder="Enter your email" type="email" className="flex-1" />
-              <Button>Subscribe</Button>
-            </div>
+            {isSubscribed ? (
+              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-lg border border-emerald-200 dark:border-emerald-800 text-sm font-medium">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                <span>{successMsg || 'Subscribed'}</span>
+              </div>
+            ) : (
+              <form onSubmit={handleSubscribe} className="space-y-2">
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Enter your email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    className="flex-1"
+                    disabled={isLoading}
+                  />
+                  <Button type="submit" disabled={isLoading}>
+                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Subscribe'}
+                  </Button>
+                </div>
+                {errorMsg && (
+                  <p className="text-xs text-destructive">{errorMsg}</p>
+                )}
+              </form>
+            )}
           </div>
         </div>
 

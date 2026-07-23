@@ -4,6 +4,9 @@ from sqlalchemy import or_
 
 from app.database import get_db
 from app.models.product import Product
+from app.models.cart import CartItem
+from app.models.wishlist import WishlistItem
+from app.models.order import OrderItem
 from app.models.user import User, UserRole
 from app.schemas.product import ProductOut, ProductCreate, ProductUpdate, product_to_out
 from app.core.security import require_roles
@@ -114,5 +117,21 @@ def delete_product(
     product = db.get(Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+
+    # Block deletion if this product has real order history — deleting it
+    # would either crash (FK constraint) or silently corrupt past orders.
+    has_orders = db.query(OrderItem).filter(OrderItem.product_id == product_id).first()
+    if has_orders:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete a product that appears in existing orders. "
+                   "Set it out of stock instead to hide it from new purchases.",
+        )
+
+    # Stale references in carts/wishlists are safe to clean up automatically —
+    # nobody's order history depends on these.
+    db.query(CartItem).filter(CartItem.product_id == product_id).delete()
+    db.query(WishlistItem).filter(WishlistItem.product_id == product_id).delete()
+
     db.delete(product)
     db.commit()

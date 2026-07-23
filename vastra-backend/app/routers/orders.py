@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.order import Order, OrderItem
+from app.models.cart import CartItem
+from app.models.order import Order, OrderItem, OrderStatus
 from app.models.product import Product
 from app.models.user import User, UserRole
 from app.schemas.order import CreateOrderRequest, OrderOut, OrderCreateResponse, UpdateOrderStatusRequest, order_to_out
@@ -39,9 +40,11 @@ def create_order(payload: CreateOrderRequest, db: Session = Depends(get_db), use
         payment_method=payload.paymentMethod, shipping_address=payload.shippingAddress.model_dump(), items=order_items,
     )
     db.add(order)
+    db.query(CartItem).filter(CartItem.user_id == user.id).delete()
     db.commit()
     db.refresh(order)
     return OrderCreateResponse(id=order.id, status=order.status, createdAt=order.created_at)
+
 
 
 @router.get("", response_model=list[OrderOut])
