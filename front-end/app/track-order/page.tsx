@@ -30,9 +30,14 @@ export default function TrackOrderPage() {
       return
     }
 
+    let searchId = orderId.trim().toUpperCase()
+    if (!searchId.startsWith('VST')) {
+      searchId = 'VST' + searchId
+    }
+
     setIsSearching(true)
     try {
-      const response = await ordersApi.getOrder(orderId.trim())
+      const response = await ordersApi.getOrder(searchId)
       setOrder(response as unknown as Order)
     } catch (err: any) {
       setError(err?.message || 'Order not found. Please verify the ID.')
@@ -127,7 +132,7 @@ export default function TrackOrderPage() {
                       <div className="flex gap-2 mt-1">
                         <Input
                           id="orderId"
-                          placeholder="e.g., 1"
+                          placeholder="e.g., VST15121"
                           value={orderId}
                           onChange={(e) => setOrderId(e.target.value)}
                         />
