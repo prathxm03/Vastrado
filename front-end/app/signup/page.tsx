@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
 import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react'
+import { isValidEmail } from '@/lib/validation'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -25,18 +26,49 @@ export default function SignupPage() {
   const [agreeTerms, setAgreeTerms] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const validateField = (fieldName: string, value: string) => {
+    let err = ''
+    if (fieldName === 'name') {
+      if (!value.trim()) {
+        err = 'Full name is required'
+      } else if (value.trim().length < 2) {
+        err = 'Name must be at least 2 characters'
+      }
+    } else if (fieldName === 'email') {
+      if (!value.trim()) {
+        err = 'Email is required'
+      } else if (!isValidEmail(value)) {
+        err = 'Please enter a valid email address'
+      }
+    } else if (fieldName === 'password') {
+      if (!value) {
+        err = 'Password is required'
+      } else if (value.length < 8) {
+        err = 'Password must be at least 8 characters'
+      }
+    } else if (fieldName === 'confirmPassword') {
+      if (!value) {
+        err = 'Please confirm your password'
+      } else if (value !== password) {
+        err = 'Passwords do not match'
+      }
+    }
+    setErrors((prev) => ({ ...prev, [fieldName]: err }))
+    return err
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
 
-    if (password !== confirmPassword) {
-      setError('Passwords do not match')
-      return
-    }
+    const nameErr = validateField('name', name)
+    const emailErr = validateField('email', email)
+    const passwordErr = validateField('password', password)
+    const confirmPasswordErr = validateField('confirmPassword', confirmPassword)
 
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters')
+    if (nameErr || emailErr || passwordErr || confirmPasswordErr) {
       return
     }
 
@@ -84,7 +116,7 @@ export default function SignupPage() {
                   </div>
                 )}
 
-                <div>
+                <div className="text-left">
                   <Label htmlFor="name">Full Name</Label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -93,14 +125,19 @@ export default function SignupPage() {
                       type="text"
                       placeholder="Your full name"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="pl-10"
+                      onChange={(e) => {
+                        setName(e.target.value)
+                        if (errors.name) validateField('name', e.target.value)
+                      }}
+                      onBlur={() => validateField('name', name)}
+                      className={`pl-10 ${errors.name ? 'border-destructive ring-1 ring-destructive' : ''}`}
                       required
                     />
                   </div>
+                  {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name}</p>}
                 </div>
 
-                <div>
+                <div className="text-left">
                   <Label htmlFor="email">Email</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -109,14 +146,19 @@ export default function SignupPage() {
                       type="email"
                       placeholder="you@example.com"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10"
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        if (errors.email) validateField('email', e.target.value)
+                      }}
+                      onBlur={() => validateField('email', email)}
+                      className={`pl-10 ${errors.email ? 'border-destructive ring-1 ring-destructive' : ''}`}
                       required
                     />
                   </div>
+                  {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email}</p>}
                 </div>
 
-                <div>
+                <div className="text-left">
                   <Label htmlFor="password">Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -125,8 +167,12 @@ export default function SignupPage() {
                       type={showPassword ? 'text' : 'password'}
                       placeholder="At least 8 characters"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="pl-10 pr-10"
+                      onChange={(e) => {
+                        setPassword(e.target.value)
+                        if (errors.password) validateField('password', e.target.value)
+                      }}
+                      onBlur={() => validateField('password', password)}
+                      className={`pl-10 pr-10 ${errors.password ? 'border-destructive ring-1 ring-destructive' : ''}`}
                       required
                     />
                     <button
@@ -137,9 +183,10 @@ export default function SignupPage() {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  {errors.password && <p className="text-xs text-red-600 mt-1">{errors.password}</p>}
                 </div>
 
-                <div>
+                <div className="text-left">
                   <Label htmlFor="confirmPassword">Confirm Password</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -148,11 +195,16 @@ export default function SignupPage() {
                       type={showPassword ? 'text' : 'password'}
                       placeholder="Confirm your password"
                       value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="pl-10"
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value)
+                        if (errors.confirmPassword) validateField('confirmPassword', e.target.value)
+                      }}
+                      onBlur={() => validateField('confirmPassword', confirmPassword)}
+                      className={`pl-10 ${errors.confirmPassword ? 'border-destructive ring-1 ring-destructive' : ''}`}
                       required
                     />
                   </div>
+                  {errors.confirmPassword && <p className="text-xs text-red-600 mt-1">{errors.confirmPassword}</p>}
                 </div>
 
                 <div className="flex items-start gap-2">

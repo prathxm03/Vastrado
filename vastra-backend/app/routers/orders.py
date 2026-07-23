@@ -70,10 +70,20 @@ def get_order(order_id: str, db: Session = Depends(get_db), user: User = Depends
 
 
 @router.patch("/{order_id}/status", response_model=OrderOut)
-def update_order_status(order_id: str, payload: UpdateOrderStatusRequest, db: Session = Depends(get_db), _user: User = Depends(require_roles(UserRole.admin))):
+def update_order_status(order_id: str, payload: UpdateOrderStatusRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     order = db.get(Order, order_id)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    
+    # Check permission: Admins can update status freely. Customers can only cancel their own pending orders.
+    if user.role not in (UserRole.admin, UserRole.shopkeeper):
+        if order.customer_id != user.id:
+            raise HTTPException(status_code=403, detail="Not allowed to update this order")
+        if payload.status != OrderStatus.cancelled:
+            raise HTTPException(status_code=400, detail="Customers are only allowed to cancel their orders")
+        if order.status != OrderStatus.pending:
+            raise HTTPException(status_code=400, detail="Only pending orders can be cancelled")
+
     order.status = payload.status
     db.commit()
     db.refresh(order)

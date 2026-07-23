@@ -41,7 +41,17 @@ export interface Order {
   id: string
   items: Array<{ productId: string; quantity: number; price: number }>
   total: number
+  subtotal: number
+  shipping: number
+  tax: number
   customerId: string
   status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
   createdAt: string
+  paymentMethod?: string
+  shippingAddress?: {
+    street: string
+    city: string
+    state: string
+    pincode: string
+  }
 }

@@ -4,47 +4,47 @@ import React, { useState } from 'react'
 import { useStore } from '@/lib/store'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
+import { ProductFormDialog } from '@/components/admin/product-form-dialog'
+import { Product } from '@/lib/types'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 export default function AdminPage() {
-  const { user, products, addProduct, updateProductPrice, updateProduct, removeProduct, orders, updateOrderStatus, users, getUsers, updateUserRole, removeUser } = useStore()
-  const [newName, setNewName] = useState('')
-  const [newPrice, setNewPrice] = useState('')
+  const { user, products, removeProduct, orders, updateOrderStatus, users, getUsers, updateUserRole, removeUser } = useStore()
   const [tab, setTab] = useState<'overview'|'products'|'orders'|'users'>('overview')
   const [error, setError] = useState('')
 
+  // Modal Dialog States
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined)
+
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [deletingProduct, setDeletingProduct] = useState<Product | undefined>(undefined)
+  const [isDeleting, setIsDeleting] = useState(false)
+
   const isAdmin = user && (user.role === 'admin' || user.role === 'shopkeeper')
 
-  const handleAdd = async () => {
-    if (!user) return
+  const handleDeleteConfirm = async () => {
+    if (!deletingProduct) return
     setError('')
-    const id = String(Date.now())
-    const p = {
-      id,
-      name: newName || 'New Product',
-      price: Number(newPrice) || 999,
-      image: '/products/default.png',
-      category: 'sarees',
-      state: 'Unknown',
-      region: 'north',
-      description: '',
-      fabric: 'Cotton',
-      colors: ['Red'],
-      sizes: ['Free Size'],
-      rating: 0,
-      reviews: 0,
-      inStock: true,
-      sellerId: user.id,
-      sellerName: user.name,
-    }
+    setIsDeleting(true)
     try {
-      await addProduct(p)
-      setNewName('')
-      setNewPrice('')
+      await removeProduct(deletingProduct.id)
+      setIsDeleteOpen(false)
+      setDeletingProduct(undefined)
     } catch (err: any) {
-      setError(err?.message || 'Failed to add product')
+      setError(err?.message || 'Failed to delete product')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -100,59 +100,45 @@ export default function AdminPage() {
 
         {tab === 'products' && (
           <div>
-            <div className="mb-4 grid md:grid-cols-3 gap-4">
+            <div className="mb-6 flex justify-between items-center bg-card p-4 rounded-md border text-left">
               <div>
-                <Label htmlFor="name">Name</Label>
-                <Input id="name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                <h3 className="font-semibold text-lg">Product Catalog</h3>
+                <p className="text-sm text-muted-foreground">Manage your sarees, lehengas, and other garments.</p>
               </div>
-              <div>
-                <Label htmlFor="price">Price (INR)</Label>
-                <Input id="price" type="number" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
-              </div>
-              <div className="flex items-end">
-                <Button onClick={handleAdd}>Add Product</Button>
-              </div>
+              <Button onClick={() => {
+                setEditingProduct(undefined)
+                setIsFormOpen(true)
+              }} className="gap-1">
+                Add Product
+              </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
               {products.map((p) => (
-                <div key={p.id} className="p-4 bg-white rounded-md shadow-sm">
-                  <div className="font-medium">{p.name}</div>
-                  <div className="text-sm text-muted-foreground">Seller: {p.sellerName || '—'}</div>
-                  <div className="text-sm text-muted-foreground">₹{p.price}</div>
-                  <div className="mt-3 flex gap-2">
-                    <Button onClick={async () => {
-                      const next = prompt('New price', String(p.price))
-                      if (next) {
-                        setError('')
-                        try {
-                          await updateProductPrice(p.id, Number(next))
-                        } catch (err: any) {
-                          setError(err?.message || 'Failed to update price')
-                        }
-                      }
-                    }}>Edit Price</Button>
-                    <Button onClick={async () => {
-                      const newName = prompt('New name', p.name)
-                      if (newName) {
-                        setError('')
-                        try {
-                          await updateProduct(p.id, { name: newName })
-                        } catch (err: any) {
-                          setError(err?.message || 'Failed to update name')
-                        }
-                      }
-                    }}>Edit</Button>
-                    <Button variant="destructive" onClick={async () => {
-                      if (confirm('Delete product?')) {
-                        setError('')
-                        try {
-                          await removeProduct(p.id)
-                        } catch (err: any) {
-                          setError(err?.message || 'Failed to delete product')
-                        }
-                      }
-                    }}>Delete</Button>
+                <div key={p.id} className="p-4 bg-card rounded-md border flex flex-col justify-between">
+                  <div>
+                    <div className="relative aspect-video w-full mb-3 rounded-md overflow-hidden bg-muted border">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.image} alt={p.name} className="object-cover w-full h-full" />
+                    </div>
+                    <div className="font-semibold text-base line-clamp-1">{p.name}</div>
+                    <div className="text-sm text-muted-foreground mt-0.5 capitalize">Category: {p.category}</div>
+                    <div className="text-sm text-muted-foreground">Origin: {p.state} ({p.region})</div>
+                    <div className="text-sm font-medium mt-1">₹{p.price.toLocaleString('en-IN')}</div>
+                  </div>
+                  <div className="mt-4 flex gap-2 border-t pt-3">
+                    <Button variant="outline" size="sm" className="flex-1" onClick={() => {
+                      setEditingProduct(p)
+                      setIsFormOpen(true)
+                    }}>
+                      Edit
+                    </Button>
+                    <Button variant="destructive" size="sm" className="flex-1" onClick={() => {
+                      setDeletingProduct(p)
+                      setIsDeleteOpen(true)
+                    }}>
+                      Delete
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -221,6 +207,38 @@ export default function AdminPage() {
             )}
           </div>
         )}
+        {/* Product Form Modal */}
+        <ProductFormDialog
+          open={isFormOpen}
+          onOpenChange={setIsFormOpen}
+          product={editingProduct}
+        />
+
+        {/* Delete Confirmation Alert Dialog */}
+        <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure you want to delete this product?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will delete &quot;{deletingProduct?.name}&quot; from the catalog. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault()
+                  handleDeleteConfirm()
+                }}
+                disabled={isDeleting}
+                className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
       </main>
       <Footer />
     </div>

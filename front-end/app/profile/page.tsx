@@ -22,6 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { OrderDetailsDialog } from '@/components/order-details-dialog'
+import { Order } from '@/lib/types'
 import {
   User,
   Mail,
@@ -35,14 +37,9 @@ import {
   Shield,
   CalendarDays,
 } from 'lucide-react'
+import { isValidIndianPhone, isValidPincode, INDIAN_STATES } from '@/lib/validation'
 
-const indianStates = [
-  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
-  'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
-  'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
-  'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
-  'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
-]
+const indianStates = INDIAN_STATES
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -59,6 +56,40 @@ export default function ProfilePage() {
   const [city, setCity] = useState(user?.address?.city || '')
   const [state, setState] = useState(user?.address?.state || '')
   const [pincode, setPincode] = useState(user?.address?.pincode || '')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  // Order Details Modal states
+  const [selectedOrder, setSelectedOrder] = useState<Order | undefined>(undefined)
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
+
+  const validateField = (fieldName: string, value: string) => {
+    let err = ''
+    if (fieldName === 'name') {
+      if (!value.trim()) {
+        err = 'Full name is required'
+      } else if (value.trim().length < 2) {
+        err = 'Name must be at least 2 characters'
+      }
+    } else if (fieldName === 'phone') {
+      if (!value.trim()) {
+        err = 'Phone number is required'
+      } else if (!isValidIndianPhone(value)) {
+        err = 'Please enter a valid 10-digit mobile number'
+      }
+    } else if (fieldName === 'pincode') {
+      if (!value.trim()) {
+        err = 'PIN code is required'
+      } else if (!isValidPincode(value)) {
+        err = 'Please enter a valid 6-digit PIN code'
+      }
+    } else if (['street', 'city', 'state'].includes(fieldName)) {
+      if (!value.trim()) {
+        err = 'This field is required'
+      }
+    }
+    setErrors((prev) => ({ ...prev, [fieldName]: err }))
+    return err
+  }
 
   if (!isAuthenticated) {
     return (
@@ -82,6 +113,17 @@ export default function ProfilePage() {
   }
 
   const handleSaveProfile = async () => {
+    const nameErr = validateField('name', name)
+    const phoneErr = validateField('phone', phone)
+    const streetErr = validateField('street', street)
+    const cityErr = validateField('city', city)
+    const stateErr = validateField('state', state)
+    const pincodeErr = validateField('pincode', pincode)
+
+    if (nameErr || phoneErr || streetErr || cityErr || stateErr || pincodeErr) {
+      return
+    }
+
     setIsSaving(true)
     // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -179,16 +221,22 @@ export default function ProfilePage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div>
+                    <div className="text-left">
                       <Label htmlFor="name">Full Name</Label>
                       <Input
                         id="name"
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => {
+                          setName(e.target.value)
+                          if (errors.name) validateField('name', e.target.value)
+                        }}
+                        onBlur={() => validateField('name', name)}
                         placeholder="Your full name"
+                        className={errors.name ? 'border-destructive ring-1 ring-destructive' : ''}
                       />
+                      {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name}</p>}
                     </div>
-                    <div>
+                    <div className="text-left">
                       <Label htmlFor="email">Email</Label>
                       <Input
                         id="email"
@@ -202,15 +250,21 @@ export default function ProfilePage() {
                         Email cannot be changed
                       </p>
                     </div>
-                    <div>
+                    <div className="text-left">
                       <Label htmlFor="phone">Phone Number</Label>
                       <Input
                         id="phone"
                         type="tel"
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => {
+                          setPhone(e.target.value)
+                          if (errors.phone) validateField('phone', e.target.value)
+                        }}
+                        onBlur={() => validateField('phone', phone)}
                         placeholder="+91 98765 43210"
+                        className={errors.phone ? 'border-destructive ring-1 ring-destructive' : ''}
                       />
+                      {errors.phone && <p className="text-xs text-red-600 mt-1">{errors.phone}</p>}
                     </div>
                   </CardContent>
                 </Card>
@@ -223,29 +277,44 @@ export default function ProfilePage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div>
+                    <div className="text-left">
                       <Label htmlFor="street">Street Address</Label>
                       <Input
                         id="street"
                         value={street}
-                        onChange={(e) => setStreet(e.target.value)}
+                        onChange={(e) => {
+                          setStreet(e.target.value)
+                          if (errors.street) validateField('street', e.target.value)
+                        }}
+                        onBlur={() => validateField('street', street)}
                         placeholder="House no., Street, Area"
+                        className={errors.street ? 'border-destructive ring-1 ring-destructive' : ''}
                       />
+                      {errors.street && <p className="text-xs text-red-600 mt-1">{errors.street}</p>}
                     </div>
-                    <div>
+                    <div className="text-left">
                       <Label htmlFor="city">City</Label>
                       <Input
                         id="city"
                         value={city}
-                        onChange={(e) => setCity(e.target.value)}
+                        onChange={(e) => {
+                          setCity(e.target.value)
+                          if (errors.city) validateField('city', e.target.value)
+                        }}
+                        onBlur={() => validateField('city', city)}
                         placeholder="City"
+                        className={errors.city ? 'border-destructive ring-1 ring-destructive' : ''}
                       />
+                      {errors.city && <p className="text-xs text-red-600 mt-1">{errors.city}</p>}
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                      <div>
+                      <div className="text-left">
                         <Label htmlFor="state">State</Label>
-                        <Select value={state} onValueChange={setState}>
-                          <SelectTrigger>
+                        <Select value={state} onValueChange={(val) => {
+                          setState(val)
+                          validateField('state', val)
+                        }}>
+                          <SelectTrigger className={errors.state ? 'border-destructive ring-1 ring-destructive' : ''}>
                             <SelectValue placeholder="Select" />
                           </SelectTrigger>
                           <SelectContent>
@@ -256,16 +325,23 @@ export default function ProfilePage() {
                             ))}
                           </SelectContent>
                         </Select>
+                        {errors.state && <p className="text-xs text-red-600 mt-1">{errors.state}</p>}
                       </div>
-                      <div>
+                      <div className="text-left">
                         <Label htmlFor="pincode">PIN Code</Label>
                         <Input
                           id="pincode"
                           value={pincode}
-                          onChange={(e) => setPincode(e.target.value)}
+                          onChange={(e) => {
+                            setPincode(e.target.value)
+                            if (errors.pincode) validateField('pincode', e.target.value)
+                          }}
+                          onBlur={() => validateField('pincode', pincode)}
                           placeholder="PIN"
                           maxLength={6}
+                          className={errors.pincode ? 'border-destructive ring-1 ring-destructive' : ''}
                         />
+                        {errors.pincode && <p className="text-xs text-red-600 mt-1">{errors.pincode}</p>}
                       </div>
                     </div>
                   </CardContent>
@@ -301,7 +377,14 @@ export default function ProfilePage() {
                   ) : (
                     <div className="space-y-4 text-left">
                       {userOrders.map((order) => (
-                        <div key={order.id} className="rounded-lg border bg-card p-4">
+                        <div
+                          key={order.id}
+                          className="rounded-lg border bg-card p-4 hover:shadow-sm cursor-pointer transition text-left"
+                          onClick={() => {
+                            setSelectedOrder(order)
+                            setIsDetailsOpen(true)
+                          }}
+                        >
                           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                               <div className="font-semibold">Order #{order.id}</div>
@@ -445,6 +528,14 @@ export default function ProfilePage() {
             </TabsContent>
           </Tabs>
         </div>
+
+        {/* Order Details Modal */}
+        <OrderDetailsDialog
+          open={isDetailsOpen}
+          onOpenChange={setIsDetailsOpen}
+          order={selectedOrder}
+        />
+
       </main>
       <Footer />
     </div>

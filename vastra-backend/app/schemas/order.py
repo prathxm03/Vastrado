@@ -33,6 +33,8 @@ class OrderOut(BaseModel):
     customerId: str
     status: OrderStatus
     createdAt: datetime.datetime
+    paymentMethod: str | None = None
+    shippingAddress: Address | None = None
 
 
 class OrderCreateResponse(BaseModel):
@@ -59,4 +61,6 @@ def order_to_out(order) -> OrderOut:
         customerId=order.customer_id,
         status=order.status,
         createdAt=order.created_at,
+        paymentMethod=order.payment_method,
+        shippingAddress=order.shipping_address,
     )

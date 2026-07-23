@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
@@ -8,9 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Package, ArrowRight, User, CalendarDays } from 'lucide-react'
+import { OrderDetailsDialog } from '@/components/order-details-dialog'
+import { Order } from '@/lib/types'
 
 export default function OrdersPage() {
   const { isAuthenticated, user, orders } = useStore()
+  const [selectedOrder, setSelectedOrder] = useState<Order | undefined>(undefined)
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
 
   const visibleOrders = orders.filter((order) => order.customerId === user?.id)
 
@@ -72,7 +77,14 @@ export default function OrdersPage() {
             ) : (
               <div className="space-y-4">
                 {visibleOrders.map((order) => (
-                  <div key={order.id} className="rounded-lg border bg-card p-4">
+                  <div
+                    key={order.id}
+                    className="rounded-lg border bg-card p-4 hover:shadow-sm cursor-pointer transition text-left"
+                    onClick={() => {
+                      setSelectedOrder(order)
+                      setIsDetailsOpen(true)
+                    }}
+                  >
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <div className="font-semibold">Order #{order.id}</div>
@@ -99,6 +111,14 @@ export default function OrdersPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Order Details Modal */}
+        <OrderDetailsDialog
+          open={isDetailsOpen}
+          onOpenChange={setIsDetailsOpen}
+          order={selectedOrder}
+        />
+
       </main>
       <Footer />
     </div>

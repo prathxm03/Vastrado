@@ -31,14 +31,9 @@ import {
   ArrowLeft,
   Lock,
 } from 'lucide-react'
+import { isValidEmail, isValidIndianPhone, isValidPincode, INDIAN_STATES } from '@/lib/validation'
 
-const indianStates = [
-  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
-  'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
-  'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
-  'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
-  'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
-]
+const indianStates = INDIAN_STATES
 
 export default function CheckoutPage() {
   const router = useRouter()
@@ -59,6 +54,42 @@ export default function CheckoutPage() {
   const [state, setState] = useState('')
   const [pincode, setPincode] = useState('')
   const [error, setError] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const validateField = (name: string, value: string) => {
+    let err = ''
+    if (name === 'email') {
+      if (!value.trim()) {
+        err = 'Email is required'
+      } else if (!isValidEmail(value)) {
+        err = 'Please enter a valid email address'
+      }
+    } else if (name === 'phone') {
+      if (!value.trim()) {
+        err = 'Phone number is required'
+      } else if (!isValidIndianPhone(value)) {
+        err = 'Please enter a valid 10-digit mobile number'
+      }
+    } else if (name === 'pincode') {
+      if (!value.trim()) {
+        err = 'PIN code is required'
+      } else if (!isValidPincode(value)) {
+        err = 'Please enter a valid 6-digit PIN code'
+      }
+    } else if (['firstName', 'lastName'].includes(name)) {
+      if (!value.trim()) {
+        err = 'This field is required'
+      } else if (value.trim().length < 2) {
+        err = 'Must be at least 2 characters'
+      }
+    } else if (['address', 'city', 'state'].includes(name)) {
+      if (!value.trim()) {
+        err = 'This field is required'
+      }
+    }
+    setErrors((prev) => ({ ...prev, [name]: err }))
+    return err
+  }
 
   const subtotal = getCartTotal()
   const shipping = subtotal >= 2999 ? 0 : 199
@@ -92,8 +123,17 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async () => {
     setError('')
 
-    if (!firstName || !lastName || !address || !city || !state || !pincode || !email || !phone) {
-      setError('Please fill in all required fields.')
+    const emailErr = validateField('email', email)
+    const phoneErr = validateField('phone', phone)
+    const firstNameErr = validateField('firstName', firstName)
+    const lastNameErr = validateField('lastName', lastName)
+    const addressErr = validateField('address', address)
+    const cityErr = validateField('city', city)
+    const stateErr = validateField('state', state)
+    const pincodeErr = validateField('pincode', pincode)
+
+    if (emailErr || phoneErr || firstNameErr || lastNameErr || addressErr || cityErr || stateErr || pincodeErr) {
+      setError('Please resolve all validation errors before placing the order.')
       return
     }
 
@@ -192,27 +232,39 @@ export default function CheckoutPage() {
                   </p>
                 )}
                 <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
+                  <div className="text-left">
                     <Label htmlFor="email">Email</Label>
                     <Input
                       id="email"
                       type="email"
                       placeholder="your@email.com"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        if (errors.email) validateField('email', e.target.value)
+                      }}
+                      onBlur={() => validateField('email', email)}
                       required
+                      className={errors.email ? 'border-destructive ring-1 ring-destructive' : ''}
                     />
+                    {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email}</p>}
                   </div>
-                  <div>
+                  <div className="text-left">
                     <Label htmlFor="phone">Phone</Label>
                     <Input
                       id="phone"
                       type="tel"
                       placeholder="+91 98765 43210"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value)
+                        if (errors.phone) validateField('phone', e.target.value)
+                      }}
+                      onBlur={() => validateField('phone', phone)}
                       required
+                      className={errors.phone ? 'border-destructive ring-1 ring-destructive' : ''}
                     />
+                    {errors.phone && <p className="text-xs text-red-600 mt-1">{errors.phone}</p>}
                   </div>
                 </div>
               </CardContent>
@@ -228,38 +280,56 @@ export default function CheckoutPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
+                  <div className="text-left">
                     <Label htmlFor="firstName">First Name</Label>
                     <Input
                       id="firstName"
                       placeholder="First name"
                       value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
+                      onChange={(e) => {
+                        setFirstName(e.target.value)
+                        if (errors.firstName) validateField('firstName', e.target.value)
+                      }}
+                      onBlur={() => validateField('firstName', firstName)}
                       required
+                      className={errors.firstName ? 'border-destructive ring-1 ring-destructive' : ''}
                     />
+                    {errors.firstName && <p className="text-xs text-red-600 mt-1">{errors.firstName}</p>}
                   </div>
-                  <div>
+                  <div className="text-left">
                     <Label htmlFor="lastName">Last Name</Label>
                     <Input
                       id="lastName"
                       placeholder="Last name"
                       value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
+                      onChange={(e) => {
+                        setLastName(e.target.value)
+                        if (errors.lastName) validateField('lastName', e.target.value)
+                      }}
+                      onBlur={() => validateField('lastName', lastName)}
                       required
+                      className={errors.lastName ? 'border-destructive ring-1 ring-destructive' : ''}
                     />
+                    {errors.lastName && <p className="text-xs text-red-600 mt-1">{errors.lastName}</p>}
                   </div>
                 </div>
-                <div>
+                <div className="text-left">
                   <Label htmlFor="address">Address</Label>
                   <Input
                     id="address"
                     placeholder="House no., Street, Area"
                     value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    onChange={(e) => {
+                      setAddress(e.target.value)
+                      if (errors.address) validateField('address', e.target.value)
+                    }}
+                    onBlur={() => validateField('address', address)}
                     required
+                    className={errors.address ? 'border-destructive ring-1 ring-destructive' : ''}
                   />
+                  {errors.address && <p className="text-xs text-red-600 mt-1">{errors.address}</p>}
                 </div>
-                <div>
+                <div className="text-left">
                   <Label htmlFor="address2">Apartment, Suite, etc. (optional)</Label>
                   <Input
                     id="address2"
@@ -269,20 +339,29 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div className="grid sm:grid-cols-3 gap-4">
-                  <div>
+                  <div className="text-left">
                     <Label htmlFor="city">City</Label>
                     <Input
                       id="city"
                       placeholder="City"
                       value={city}
-                      onChange={(e) => setCity(e.target.value)}
+                      onChange={(e) => {
+                        setCity(e.target.value)
+                        if (errors.city) validateField('city', e.target.value)
+                      }}
+                      onBlur={() => validateField('city', city)}
                       required
+                      className={errors.city ? 'border-destructive ring-1 ring-destructive' : ''}
                     />
+                    {errors.city && <p className="text-xs text-red-600 mt-1">{errors.city}</p>}
                   </div>
-                  <div>
+                  <div className="text-left">
                     <Label htmlFor="state">State</Label>
-                    <Select value={state} onValueChange={setState}>
-                      <SelectTrigger>
+                    <Select value={state} onValueChange={(val) => {
+                      setState(val)
+                      validateField('state', val)
+                    }}>
+                      <SelectTrigger className={errors.state ? 'border-destructive ring-1 ring-destructive' : ''}>
                         <SelectValue placeholder="Select state" />
                       </SelectTrigger>
                       <SelectContent>
@@ -293,17 +372,24 @@ export default function CheckoutPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                    {errors.state && <p className="text-xs text-red-600 mt-1">{errors.state}</p>}
                   </div>
-                  <div>
+                  <div className="text-left">
                     <Label htmlFor="pincode">PIN Code</Label>
                     <Input
                       id="pincode"
                       placeholder="PIN code"
                       maxLength={6}
                       value={pincode}
-                      onChange={(e) => setPincode(e.target.value)}
+                      onChange={(e) => {
+                        setPincode(e.target.value)
+                        if (errors.pincode) validateField('pincode', e.target.value)
+                      }}
+                      onBlur={() => validateField('pincode', pincode)}
                       required
+                      className={errors.pincode ? 'border-destructive ring-1 ring-destructive' : ''}
                     />
+                    {errors.pincode && <p className="text-xs text-red-600 mt-1">{errors.pincode}</p>}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
