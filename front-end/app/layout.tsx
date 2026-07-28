@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Playfair_Display } from 'next/font/google'
+import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 
 const playfair = Playfair_Display({
@@ -33,7 +34,9 @@ export default function RootLayout({
     <html lang="en" className={`${playfair.variable} bg-background`}>
       <body className="font-sans antialiased">
         {children}
+        <Toaster position="top-right" richColors />
       </body>
     </html>
   )
 }
+

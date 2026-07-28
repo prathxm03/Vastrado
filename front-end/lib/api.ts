@@ -403,3 +403,72 @@ export const newsletterApi = {
     },
 };
 
+export interface RazorpayOrderResponse {
+    razorpayOrderId: string;
+    amount: number;
+    currency: string;
+    keyId: string;
+    isMock?: boolean;
+}
+
+
+export interface VerifyPaymentData {
+    orderId: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+}
+
+export const paymentsApi = {
+    async createRazorpayOrder(orderId: string): Promise<RazorpayOrderResponse> {
+        const response = await apiFetch("/payments/razorpay/create-order", {
+            method: "POST",
+            body: JSON.stringify({ orderId }),
+        });
+
+        return response as RazorpayOrderResponse;
+    },
+
+    async verifyRazorpayPayment(data: VerifyPaymentData): Promise<Order> {
+        const response = await apiFetch("/payments/razorpay/verify", {
+            method: "POST",
+            body: JSON.stringify(data),
+        });
+
+        return response as Order;
+    },
+};
+
+export const uploadsApi = {
+    async uploadProductImage(file: File): Promise<{ url: string }> {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const url = `${API_BASE_URL}/uploads/product-image`;
+        const token = getStoredToken();
+
+        const headers = new Headers();
+        if (token) {
+            headers.set("Authorization", `Bearer ${token}`);
+        }
+
+        const response = await fetch(url, {
+            method: "POST",
+            headers,
+            body: formData,
+        });
+
+        if (response.status === 401) {
+            clearStoredToken();
+        }
+
+        if (!response.ok) {
+            throw new Error(await readResponseError(response));
+        }
+
+        return response.json();
+    },
+};
+
+
+

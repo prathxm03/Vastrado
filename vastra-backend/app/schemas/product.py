@@ -1,4 +1,14 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+INDIAN_STATES = {
+    "andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh",
+    "goa", "gujarat", "haryana", "himachal pradesh", "jharkhand", "karnataka",
+    "kerala", "madhya pradesh", "maharashtra", "manipur", "meghalaya", "mizoram",
+    "nagaland", "odisha", "punjab", "rajasthan", "sikkim", "tamil nadu",
+    "telangana", "tripura", "uttar pradesh", "uttarakhand", "west bengal",
+    "andaman and nicobar islands", "chandigarh", "dadra and nagar haveli and daman and diu",
+    "delhi", "jammu and kashmir", "ladakh", "lakshadweep", "puducherry"
+}
 
 
 class ProductBase(BaseModel):
@@ -20,6 +30,29 @@ class ProductBase(BaseModel):
     isFeatured: bool = False
     sellerId: str | None = None
     sellerName: str | None = None
+
+    @field_validator("state")
+    @classmethod
+    def validate_state(cls, v: str) -> str:
+        if not v or v.strip().lower() not in INDIAN_STATES:
+            raise ValueError("Please provide a legitimate Indian state or UT")
+        return v.strip()
+
+    @field_validator("image")
+    @classmethod
+    def validate_image(cls, v: str) -> str:
+        s = v.strip()
+        if not (s.startswith("http://") or s.startswith("https://") or s.startswith("/")):
+            raise ValueError("Image must be a legitimate HTTP/HTTPS URL or static path starting with /")
+        return s
+
+    @field_validator("colors")
+    @classmethod
+    def validate_colors(cls, v: list[str]) -> list[str]:
+        if not v:
+            raise ValueError("At least one legitimate color must be provided")
+        return v
+
 
 
 class ProductCreate(ProductBase):

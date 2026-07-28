@@ -86,3 +86,46 @@ export const INDIAN_STATES = [
   "Lakshadweep",
   "Puducherry"
 ];
+
+/**
+ * Validates if the input string is a legitimate Indian State or Union Territory.
+ */
+export function isValidIndianState(state: string): boolean {
+  if (!state || !state.trim()) return false;
+  const normalized = state.trim().toLowerCase();
+  return INDIAN_STATES.some((s) => s.toLowerCase() === normalized);
+}
+
+/**
+ * Validates if the color name is legitimate (words/letters like Red, Gold, Navy Blue, etc.).
+ * Rejects pure numbers, symbols, or gibberish.
+ */
+export function isValidColorName(color: string): boolean {
+  if (!color || !color.trim()) return false;
+  const cleaned = color.trim();
+  // Must be at least 2 characters, contain letters, and allow spaces/hyphens/slashes (e.g., "Crimson Red", "Black/Gold")
+  const colorRegex = /^[a-zA-Z\s\-\/]{2,40}$/;
+  return colorRegex.test(cleaned);
+}
+
+/**
+ * Validates if the URL is a real, legitimate HTTP/HTTPS URL or root-relative path (/static/..., /products/...).
+ */
+export function isValidImageUrl(url: string): boolean {
+  if (!url || !url.trim()) return false;
+  const cleaned = url.trim();
+
+  // Root relative path starting with /
+  if (cleaned.startsWith('/')) {
+    return cleaned.length > 1 && !/\s/.test(cleaned);
+  }
+
+  // Absolute HTTP/HTTPS URL
+  try {
+    const parsed = new URL(cleaned);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+

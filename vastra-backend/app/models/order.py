@@ -33,11 +33,15 @@ class Order(Base):
     tax: Mapped[float] = mapped_column(Float, nullable=False)
     total: Mapped[float] = mapped_column(Float, nullable=False)
     payment_method: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    razorpay_order_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    payment_status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
     shipping_address: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     status: Mapped[OrderStatus] = mapped_column(SAEnum(OrderStatus), default=OrderStatus.pending, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
+
 
     customer: Mapped["User"] = relationship(back_populates="orders")
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")

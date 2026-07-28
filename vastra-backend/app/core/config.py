@@ -14,11 +14,18 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000"
 
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def is_razorpay_mock(self) -> bool:
+        return not bool(self.razorpay_key_id.strip() and self.razorpay_key_secret.strip())
 
 
 settings = Settings()

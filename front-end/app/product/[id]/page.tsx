@@ -4,14 +4,24 @@ import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
+import { toast } from 'sonner'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
 import { ProductCard } from '@/components/product-card'
+import { SizeGuideDialog } from '@/components/size-guide-dialog'
 import { useStore } from '@/lib/store'
+
+import { getCareInstructions } from '@/lib/fabric-care'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
 import {
   Heart,
   ShoppingBag,
@@ -33,13 +43,14 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+
 export default function ProductPage() {
   const params = useParams()
   const router = useRouter()
   const products = useStore((state) => state.products)
   const productId = Array.isArray(params.id) ? params.id[0] : params.id
   const product = products.find((p) => p.id === productId)
-  const { addToCart, toggleWishlist, isInWishlist } = useStore()
+  const { user, addToCart, toggleWishlist, isInWishlist } = useStore()
 
   const [selectedSize, setSelectedSize] = useState(product?.sizes[0] || '')
   const [quantity, setQuantity] = useState(1)
@@ -68,17 +79,71 @@ export default function ProductPage() {
     .slice(0, 4)
 
   const handleAddToCart = () => {
+    if (!user) {
+      toast.error('Please log in to add items to your cart', {
+        action: {
+          label: 'Log In',
+          onClick: () => router.push('/login'),
+        },
+      })
+      return
+    }
     const defaultColor = product.colors && product.colors.length ? product.colors[0] : ''
     addToCart(product, selectedSize, defaultColor, quantity)
     setAddedToCart(true)
     setTimeout(() => setAddedToCart(false), 2000)
   }
 
+  const handleToggleWishlist = () => {
+    if (!user) {
+      toast.error('Please log in to save items to your wishlist', {
+        action: {
+          label: 'Log In',
+          onClick: () => router.push('/login'),
+        },
+      })
+      return
+    }
+    toggleWishlist(product.id)
+  }
 
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    image: [product.image],
+    description: product.description,
+    sku: product.id,
+    brand: {
+      '@type': 'Brand',
+      name: 'Vastra',
+    },
+    offers: {
+      '@type': 'Offer',
+      price: product.price,
+      priceCurrency: 'INR',
+      availability: product.inStock
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+    },
+    ...(product.reviews > 0 && {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: product.rating,
+        reviewCount: product.reviews,
+      },
+    }),
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background via-background to-orange-50/20">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <Header />
+
       <main className="container mx-auto px-4 py-8">
         {/* Decorative Top Border - Ethnic Pattern */}
         <div className="mb-8 h-1 bg-gradient-to-r from-orange-500 via-amber-500 to-orange-500 rounded-full"></div>
@@ -214,10 +279,9 @@ export default function ProductPage() {
                   </Button>
                 ))}
               </div>
-              <Link href="#" className="text-sm text-primary hover:underline mt-2 inline-block">
-                📏 Size Guide - Find Your Perfect Fit
-              </Link>
+              <SizeGuideDialog />
             </div>
+
 
             {/* Quantity Selector */}
             <div className="mb-8">
@@ -267,13 +331,41 @@ export default function ProductPage() {
                 size="lg"
                 variant="outline"
                 className={cn("px-6 py-6 text-lg gap-2 border-2", inWishlist && "text-red-600 border-red-400 bg-red-50")}
-                onClick={() => toggleWishlist(product.id)}
+                onClick={handleToggleWishlist}
               >
                 <Heart className={cn("h-6 w-6", inWishlist && "fill-red-600")} />
               </Button>
+
               <Button size="lg" variant="outline" className="px-6 py-6 text-lg">
                 <Share2 className="h-6 w-6" />
               </Button>
+            </div>
+
+            {/* Collapsible Fabric & Care Section */}
+            <div className="mb-8 border-2 border-amber-200/50 rounded-xl overflow-hidden bg-gradient-to-r from-amber-50/50 to-orange-50/50 p-4">
+              <Accordion type="single" collapsible defaultValue="fabric-care">
+                <AccordionItem value="fabric-care" className="border-b-0">
+                  <AccordionTrigger className="text-lg font-bold text-foreground hover:no-underline py-2">
+                    <div className="flex items-center gap-2">
+                      <Leaf className="h-5 w-5 text-amber-600" />
+                      <span>Fabric & Care — <span className="text-amber-700 font-semibold">{product.fabric}</span></span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-3 pb-2 text-foreground">
+                    <p className="text-sm text-muted-foreground mb-3 font-medium">
+                      Follow these recommended care guidelines for <span className="font-semibold text-foreground">{product.fabric}</span> to ensure long-lasting quality:
+                    </p>
+                    <ul className="space-y-2.5">
+                      {getCareInstructions(product.fabric).map((careTip, index) => (
+                        <li key={index} className="flex items-start gap-2.5">
+                          <span className="text-amber-600 font-bold text-base leading-tight">•</span>
+                          <span className="text-sm text-muted-foreground">{careTip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             </div>
 
             {/* Enhanced Trust & Benefits Badges */}
@@ -433,32 +525,18 @@ export default function ProductPage() {
                       Care Instructions
                     </h4>
                     <ul className="space-y-3">
-                      <li className="flex gap-2">
-                        <span className="text-amber-600">🧼</span>
-                        <div>
-                          <p className="font-semibold">Washing</p>
-                          <p className="text-sm text-muted-foreground">Dry clean recommended for best results</p>
-                        </div>
-                      </li>
-                      <li className="flex gap-2">
-                        <span className="text-amber-600">🔥</span>
-                        <div>
-                          <p className="font-semibold">Ironing</p>
-                          <p className="text-sm text-muted-foreground">Medium heat, iron inside out</p>
-                        </div>
-                      </li>
-                      <li className="flex gap-2">
-                        <span className="text-amber-600">📦</span>
-                        <div>
-                          <p className="font-semibold">Storage</p>
-                          <p className="text-sm text-muted-foreground">Store in cool, dry place wrapped in muslin</p>
-                        </div>
-                      </li>
+                      {getCareInstructions(product.fabric).map((tip, idx) => (
+                        <li key={idx} className="flex gap-2 items-start">
+                          <span className="text-amber-600 font-bold">•</span>
+                          <span className="text-sm text-muted-foreground">{tip}</span>
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 </div>
               </div>
             </TabsContent>
+
 
             <TabsContent value="heritage" className="mt-6">
               <div className="bg-gradient-to-br from-orange-50 to-transparent p-8 rounded-xl border-2 border-orange-200/30">

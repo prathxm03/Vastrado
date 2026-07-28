@@ -35,10 +35,14 @@ def create_order(payload: CreateOrderRequest, db: Session = Depends(get_db), use
     tax = round(subtotal * settings.tax_rate, 2)
     total = round(subtotal + shipping + tax, 2)
 
+    initial_payment_status = "cod" if (payload.paymentMethod and payload.paymentMethod.lower() == "cod") else "pending"
+
     order = Order(
         customer_id=user.id, subtotal=subtotal, shipping=shipping, tax=tax, total=total,
-        payment_method=payload.paymentMethod, shipping_address=payload.shippingAddress.model_dump(), items=order_items,
+        payment_method=payload.paymentMethod, payment_status=initial_payment_status,
+        shipping_address=payload.shippingAddress.model_dump(), items=order_items,
     )
+
     db.add(order)
     db.query(CartItem).filter(CartItem.user_id == user.id).delete()
     db.commit()

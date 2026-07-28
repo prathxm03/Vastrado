@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from 'react'
+import { toast } from 'sonner'
 import { useStore } from '@/lib/store'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
@@ -46,6 +47,7 @@ export default function AdminPage() {
     setIsDeleting(true)
     try {
       await removeProduct(deletingProduct.id)
+      toast.success('Product deleted successfully')
       setIsDeleteOpen(false)
       setDeletingProduct(undefined)
     } catch (err: any) {
@@ -54,6 +56,7 @@ export default function AdminPage() {
       setIsDeleting(false)
     }
   }
+
 
   if (!isAdmin) {
     return (
@@ -88,22 +91,176 @@ export default function AdminPage() {
           </div>
         )}
 
-        {tab === 'overview' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            <div className="p-4 bg-card rounded-md">
-              <div className="text-muted-foreground text-sm">Total Products</div>
-              <div className="text-2xl font-semibold">{products.length}</div>
+        {tab === 'overview' && (() => {
+          const nonCancelledOrders = orders.filter((o) => o.status !== 'cancelled')
+          const totalRevenue = nonCancelledOrders.reduce((sum, o) => sum + (o.total || 0), 0)
+
+          const currentDate = new Date()
+          const currentMonth = currentDate.getMonth()
+          const currentYear = currentDate.getFullYear()
+
+          const monthlyRevenue = nonCancelledOrders.reduce((sum, o) => {
+            if (!o.createdAt) return sum
+            const orderDate = new Date(o.createdAt)
+            if (orderDate.getMonth() === currentMonth && orderDate.getFullYear() === currentYear) {
+              return sum + (o.total || 0)
+            }
+            return sum
+          }, 0)
+
+          const averageOrderValue = nonCancelledOrders.length > 0 ? totalRevenue / nonCancelledOrders.length : 0
+
+          const categoryCounts: Record<string, number> = {}
+          let totalCategoryItems = 0
+
+          orders.forEach((order) => {
+            if (order.status === 'cancelled') return
+            order.items?.forEach((item) => {
+              const product = products.find((p) => p.id === item.productId)
+              const cat = product?.category ? product.category.toLowerCase() : 'other'
+              categoryCounts[cat] = (categoryCounts[cat] || 0) + item.quantity
+              totalCategoryItems += item.quantity
+            })
+          })
+
+          const statusCounts: Record<string, number> = {
+            pending: 0,
+            processing: 0,
+            shipped: 0,
+            delivered: 0,
+            cancelled: 0,
+          }
+
+          orders.forEach((o) => {
+            if (statusCounts[o.status] !== undefined) {
+              statusCounts[o.status] += 1
+            }
+          })
+
+          return (
+            <div className="space-y-8 text-left">
+              {/* Stat Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-5 bg-card rounded-xl border shadow-sm">
+                  <div className="text-muted-foreground text-xs font-semibold uppercase tracking-wider mb-1">Total Products</div>
+                  <div className="text-3xl font-bold text-foreground">{products.length}</div>
+                </div>
+                <div className="p-5 bg-card rounded-xl border shadow-sm">
+                  <div className="text-muted-foreground text-xs font-semibold uppercase tracking-wider mb-1">Total Orders</div>
+                  <div className="text-3xl font-bold text-foreground">{orders.length}</div>
+                </div>
+                <div className="p-5 bg-card rounded-xl border shadow-sm">
+                  <div className="text-muted-foreground text-xs font-semibold uppercase tracking-wider mb-1">Total Users</div>
+                  <div className="text-3xl font-bold text-foreground">{users.length}</div>
+                </div>
+                <div className="p-5 bg-card rounded-xl border shadow-sm">
+                  <div className="text-muted-foreground text-xs font-semibold uppercase tracking-wider mb-1">Successful Orders</div>
+                  <div className="text-3xl font-bold text-foreground">{nonCancelledOrders.length}</div>
+                </div>
+              </div>
+
+              {/* Revenue Overview Card */}
+              <div className="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-transparent p-6 rounded-2xl border-2 border-amber-200/50 shadow-sm">
+                <h3 className="text-xl font-serif font-bold text-foreground mb-4 flex items-center gap-2">
+                  💰 Revenue Overview
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="bg-white/80 backdrop-blur-sm p-4 rounded-xl border border-amber-200/60 shadow-xs">
+                    <span className="text-xs text-muted-foreground font-semibold uppercase">Total Revenue</span>
+                    <p className="text-3xl font-bold text-amber-700 mt-1">₹{totalRevenue.toLocaleString('en-IN')}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Excludes cancelled orders</p>
+                  </div>
+                  <div className="bg-white/80 backdrop-blur-sm p-4 rounded-xl border border-amber-200/60 shadow-xs">
+                    <span className="text-xs text-muted-foreground font-semibold uppercase">Revenue This Month</span>
+                    <p className="text-3xl font-bold text-green-600 mt-1">₹{monthlyRevenue.toLocaleString('en-IN')}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Current calendar month</p>
+                  </div>
+                  <div className="bg-white/80 backdrop-blur-sm p-4 rounded-xl border border-amber-200/60 shadow-xs">
+                    <span className="text-xs text-muted-foreground font-semibold uppercase">Avg Order Value (AOV)</span>
+                    <p className="text-3xl font-bold text-blue-600 mt-1">₹{Math.round(averageOrderValue).toLocaleString('en-IN')}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Per successful order</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Charts Section */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {/* Category Demand (CSS Bar Chart) */}
+                <div className="bg-card p-6 rounded-2xl border shadow-sm">
+                  <h3 className="text-lg font-serif font-bold mb-2 flex items-center gap-2">
+                    📊 Units Sold by Category
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-6">Units sold per garment category across non-cancelled orders</p>
+
+                  {Object.keys(categoryCounts).length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No category sales data recorded yet.</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {Object.entries(categoryCounts).map(([cat, count]) => {
+                        const pct = totalCategoryItems > 0 ? Math.round((count / totalCategoryItems) * 100) : 0
+                        return (
+                          <div key={cat} className="space-y-1.5">
+                            <div className="flex justify-between text-sm font-medium">
+                              <span className="capitalize">{cat}</span>
+                              <span className="text-muted-foreground text-xs font-semibold">{count} units ({pct}%)</span>
+                            </div>
+                            <div className="h-3 w-full bg-secondary rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-orange-500 to-amber-500 rounded-full transition-all duration-500"
+                                style={{ width: `${Math.max(pct, 4)}%` }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Order Status Breakdown */}
+                <div className="bg-card p-6 rounded-2xl border shadow-sm">
+                  <h3 className="text-lg font-serif font-bold mb-2 flex items-center gap-2">
+                    📦 Order Status Breakdown
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-6">Distribution of orders by fulfillment status</p>
+
+                  <div className="space-y-4">
+                    {[
+                      { status: 'pending', label: 'Pending', color: 'bg-yellow-500', bg: 'bg-yellow-50 text-yellow-800' },
+                      { status: 'processing', label: 'Processing', color: 'bg-blue-500', bg: 'bg-blue-50 text-blue-800' },
+                      { status: 'shipped', label: 'Shipped', color: 'bg-purple-500', bg: 'bg-purple-50 text-purple-800' },
+                      { status: 'delivered', label: 'Delivered', color: 'bg-green-500', bg: 'bg-green-50 text-green-800' },
+                      { status: 'cancelled', label: 'Cancelled', color: 'bg-red-500', bg: 'bg-red-50 text-red-800' },
+                    ].map((st) => {
+                      const count = statusCounts[st.status] || 0
+                      const pct = orders.length > 0 ? Math.round((count / orders.length) * 100) : 0
+
+                      return (
+                        <div key={st.status} className="space-y-1.5">
+                          <div className="flex justify-between items-center text-sm font-medium">
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${st.bg}`}>
+                              {st.label}
+                            </span>
+                            <span className="text-xs text-muted-foreground font-semibold">
+                              {count} orders ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-3 w-full bg-secondary rounded-full overflow-hidden">
+                            <div
+                              className={`h-full ${st.color} rounded-full transition-all duration-500`}
+                              style={{ width: `${Math.max(pct, count > 0 ? 4 : 0)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="p-4 bg-card rounded-md">
-              <div className="text-muted-foreground text-sm">Total Orders</div>
-              <div className="text-2xl font-semibold">{orders.length}</div>
-            </div>
-            <div className="p-4 bg-card rounded-md">
-              <div className="text-muted-foreground text-sm">Total Users</div>
-              <div className="text-2xl font-semibold">{users.length}</div>
-            </div>
-          </div>
-        )}
+          )
+        })()}
+
 
         {tab === 'products' && (
           <div>
@@ -240,11 +397,13 @@ export default function AdminPage() {
                   handleDeleteConfirm()
                 }}
                 disabled={isDeleting}
-                className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                className="bg-red-600 hover:bg-red-700 text-white font-semibold px-6"
               >
-                {isDeleting ? 'Deleting...' : 'Delete'}
+                {isDeleting ? 'Deleting...' : 'OK'}
               </AlertDialogAction>
+
             </AlertDialogFooter>
+
           </AlertDialogContent>
         </AlertDialog>
 

@@ -564,8 +564,8 @@ export const useStore = create<StoreState>()(
                         paymentMethod
                     )
 
-                    await get().loadOrders()
-                    await get().clearCart()
+                    // NOTE: Do NOT clear cart here.
+                    // Cart clearing must happen ONLY after payment is verified (COD or Razorpay).
                     set({ ordersLoading: false, ordersError: null })
                     return response
                 } catch (error) {

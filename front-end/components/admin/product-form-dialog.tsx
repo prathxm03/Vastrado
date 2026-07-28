@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import {
   Dialog,
   DialogContent,
@@ -9,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,8 +23,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useStore } from '@/lib/store'
+import { uploadsApi } from '@/lib/api'
 import { Product } from '@/lib/types'
-import { AlertTriangle, Plus, Image as ImageIcon, Sparkles } from 'lucide-react'
+import { INDIAN_STATES, isValidIndianState, isValidColorName, isValidImageUrl } from '@/lib/validation'
+import { AlertTriangle, Plus, Image as ImageIcon, Sparkles, Upload, Loader2 } from 'lucide-react'
+
 
 interface ProductFormDialogProps {
   open: boolean
@@ -65,7 +70,13 @@ export function ProductFormDialog({
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  // Image Upload states
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
+
   useEffect(() => {
+    setUploadError('')
     if (product) {
       setName(product.name || '')
       setPrice(String(product.price || ''))
@@ -102,6 +113,34 @@ export function ProductFormDialog({
       setSubmitError('')
     }
   }, [product, open])
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadError('')
+    setIsUploadingImage(true)
+    try {
+      const res = await uploadsApi.uploadProductImage(file)
+      const fullUrl = res.url.startsWith('/') ? `http://localhost:8000${res.url}` : res.url
+      setImage(fullUrl)
+      if (validationErrors.image) {
+        setValidationErrors((prev) => {
+          const next = { ...prev }
+          delete next.image
+          return next
+        })
+      }
+    } catch (err: any) {
+      setUploadError(err?.message || 'Failed to upload image')
+    } finally {
+      setIsUploadingImage(false)
+      if (e.target) {
+        e.target.value = ''
+      }
+    }
+  }
+
 
   // Template Quick Seeder
   const applyTemplate = (type: 'saree' | 'kurta' | 'lehenga') => {
@@ -149,7 +188,21 @@ export function ProductFormDialog({
 
   const handleAddColor = () => {
     const val = colorInput.trim()
-    if (val && !colors.includes(val)) {
+    if (!val) return
+    if (!isValidColorName(val)) {
+      setValidationErrors((prev) => ({
+        ...prev,
+        colorInput: 'Please enter a legitimate color name (e.g., Red, Crimson, Gold, Royal Blue)',
+      }))
+      return
+    }
+    setValidationErrors((prev) => {
+      const next = { ...prev }
+      delete next.colorInput
+      delete next.colors
+      return next
+    })
+    if (!colors.includes(val)) {
       setColors([...colors, val])
     }
     setColorInput('')
@@ -169,16 +222,61 @@ export function ProductFormDialog({
     setSubmitError('')
 
     const errors: Record<string, string> = {}
-    if (!name.trim()) errors.name = 'Name is required'
-    if (!price.trim()) errors.price = 'Price is required'
-    if (isNaN(Number(price))) errors.price = 'Price must be a valid number'
-    if (originalPrice && isNaN(Number(originalPrice))) errors.originalPrice = 'Original price must be a valid number'
-    if (!image.trim()) errors.image = 'Image URL is required'
-    if (!category.trim()) errors.category = 'Category is required'
-    if (!stateName.trim()) errors.state = 'State is required'
-    if (!region.trim()) errors.region = 'Region is required'
-    if (!description.trim()) errors.description = 'Description is required'
-    if (!fabric.trim()) errors.fabric = 'Fabric is required'
+    if (!name.trim()) {
+      errors.name = 'Product name is required'
+    } else if (name.trim().length < 3) {
+      errors.name = 'Product name must be at least 3 characters'
+    }
+
+    if (!price.trim()) {
+      errors.price = 'Selling price is required'
+    } else if (isNaN(Number(price)) || Number(price) <= 0) {
+      errors.price = 'Selling price must be a valid number greater than 0'
+    }
+
+    if (originalPrice) {
+      if (isNaN(Number(originalPrice)) || Number(originalPrice) <= 0) {
+        errors.originalPrice = 'Original price must be a valid number'
+      } else if (Number(originalPrice) < Number(price)) {
+        errors.originalPrice = 'Original price should be greater than or equal to selling price'
+      }
+    }
+
+    if (!image.trim()) {
+      errors.image = 'Image is required. Upload an image or enter a valid URL'
+    } else if (!isValidImageUrl(image)) {
+      errors.image = 'Please upload an image or provide a real HTTP/HTTPS URL or path (e.g., http://... or /static/...)'
+    }
+
+    if (!category.trim()) {
+      errors.category = 'Category is required'
+    }
+
+    if (!stateName.trim()) {
+      errors.state = 'State of Origin is required'
+    } else if (!isValidIndianState(stateName)) {
+      errors.state = 'Please enter or select a legitimate Indian state or UT (e.g. Maharashtra, Uttar Pradesh, West Bengal)'
+    }
+
+    if (!region.trim()) {
+      errors.region = 'Region is required'
+    }
+
+    if (!description.trim()) {
+      errors.description = 'Description is required'
+    } else if (description.trim().length < 10) {
+      errors.description = 'Description must be at least 10 characters long'
+    }
+
+    if (!fabric.trim()) {
+      errors.fabric = 'Fabric details are required'
+    } else if (fabric.trim().length < 2) {
+      errors.fabric = 'Please enter a valid fabric blend (e.g., Pure Silk, Cotton Blend)'
+    }
+
+    if (colors.length === 0) {
+      errors.colors = 'At least one legitimate color is required (e.g. Red, Gold, Blue)'
+    }
 
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors)
@@ -208,8 +306,10 @@ export function ProductFormDialog({
 
       if (isEditMode && product) {
         await updateProduct(product.id, payload)
+        toast.success('Product updated successfully')
       } else {
         await addProduct(payload as any)
+        toast.success('Product added successfully')
       }
 
       onOpenChange(false)
@@ -221,7 +321,8 @@ export function ProductFormDialog({
     }
   }
 
-  const isImageValid = image.startsWith('http://') || image.startsWith('https://') || image.startsWith('/')
+  const isImageValid = isValidImageUrl(image)
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -391,11 +492,17 @@ export function ProductFormDialog({
                 <Label htmlFor="stateName" className="text-xs font-semibold text-muted-foreground">State of Origin *</Label>
                 <Input
                   id="stateName"
+                  list="indian-states-list"
                   value={stateName}
                   onChange={(e) => setStateName(e.target.value)}
-                  placeholder="e.g., West Bengal"
+                  placeholder="e.g., West Bengal, Maharashtra, Uttar Pradesh"
                   className={validationErrors.state ? 'border-destructive ring-1 ring-destructive' : ''}
                 />
+                <datalist id="indian-states-list">
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st} value={st} />
+                  ))}
+                </datalist>
                 {validationErrors.state && (
                   <p className="text-[10px] text-destructive font-medium">{validationErrors.state}</p>
                 )}
@@ -439,13 +546,14 @@ export function ProductFormDialog({
 
               {/* Colors */}
               <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor="colorInput" className="text-xs font-semibold text-muted-foreground">Colors (Type and press Enter)</Label>
+                <Label htmlFor="colorInput" className="text-xs font-semibold text-muted-foreground">Colors (Type and press Enter) *</Label>
                 <div className="flex gap-2">
                   <Input
                     id="colorInput"
                     value={colorInput}
                     onChange={(e) => setColorInput(e.target.value)}
-                    placeholder="e.g. Navy Blue"
+                    placeholder="e.g. Crimson Red, Gold, Navy Blue"
+                    className={(validationErrors.colorInput || validationErrors.colors) ? 'border-destructive ring-1 ring-destructive' : ''}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
@@ -457,6 +565,12 @@ export function ProductFormDialog({
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
+                {validationErrors.colorInput && (
+                  <p className="text-[10px] text-destructive font-medium">{validationErrors.colorInput}</p>
+                )}
+                {validationErrors.colors && (
+                  <p className="text-[10px] text-destructive font-medium">{validationErrors.colors}</p>
+                )}
               </div>
             </div>
 
@@ -479,6 +593,7 @@ export function ProductFormDialog({
                 ))}
               </div>
             )}
+
 
             <div className="space-y-1.5">
               <Label htmlFor="sizeInput" className="text-xs font-semibold text-muted-foreground">Sizes (Type and press Enter)</Label>
@@ -524,21 +639,74 @@ export function ProductFormDialog({
           {/* Section 4: Media */}
           <div className="space-y-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-primary border-b pb-1">
-              Media
+              Media & Product Image
             </h4>
+
+            {uploadError && (
+              <div className="p-2.5 bg-red-50 border border-red-200 text-red-600 text-xs rounded flex items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{uploadError}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-              <div className="space-y-1.5">
-                <Label htmlFor="image" className="text-xs font-semibold text-muted-foreground">Image URL *</Label>
-                <Input
-                  id="image"
-                  value={image}
-                  onChange={(e) => setImage(e.target.value)}
-                  placeholder="e.g., /products/saree-blue.png"
-                  className={validationErrors.image ? 'border-destructive ring-1 ring-destructive' : ''}
-                />
-                {validationErrors.image && (
-                  <p className="text-[10px] text-destructive font-medium">{validationErrors.image}</p>
-                )}
+              <div className="space-y-3">
+                {/* File Upload Button */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">
+                    {isEditMode ? 'Change Product Image' : 'Upload Product Image'}
+                  </Label>
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={handleFileChange}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isUploadingImage}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full flex items-center justify-center gap-2 h-10 border-dashed border-2 hover:bg-accent/50"
+                    >
+                      {isUploadingImage ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                          <span className="text-xs font-medium">Uploading image...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-4 w-4 text-primary" />
+                          <span className="text-xs font-medium">
+                            {isEditMode ? 'Upload & Replace Image' : 'Upload Image File (.png, .jpg, .webp)'}
+                          </span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Max file size: 5MB. Formats: JPG, PNG, WEBP.
+                  </p>
+                </div>
+
+                {/* Direct Image URL input */}
+                <div className="space-y-1.5 pt-1">
+                  <Label htmlFor="image" className="text-xs font-semibold text-muted-foreground">
+                    Or Enter Image URL *
+                  </Label>
+                  <Input
+                    id="image"
+                    value={image}
+                    onChange={(e) => setImage(e.target.value)}
+                    placeholder="e.g., /products/saree-blue.png"
+                    className={validationErrors.image ? 'border-destructive ring-1 ring-destructive' : ''}
+                  />
+                  {validationErrors.image && (
+                    <p className="text-[10px] text-destructive font-medium">{validationErrors.image}</p>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -557,13 +725,14 @@ export function ProductFormDialog({
                   ) : (
                     <div className="flex flex-col items-center justify-center p-4 text-muted-foreground/45 space-y-1.5">
                       <ImageIcon className="h-8 w-8 text-muted-foreground/30 animate-pulse" />
-                      <span className="text-[10px] text-center font-medium">Image Preview Placeholder</span>
+                      <span className="text-[10px] text-center font-medium">No Image Selected</span>
                     </div>
                   )}
                 </div>
               </div>
             </div>
           </div>
+
 
           {/* Section 5: Status */}
           <div className="space-y-4">

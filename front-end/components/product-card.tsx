@@ -2,6 +2,8 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import { useStore } from '@/lib/store'
 import { Product } from '@/lib/types'
 import { Button } from '@/components/ui/button'
@@ -15,7 +17,8 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { toggleWishlist, isInWishlist, addToCart } = useStore()
+  const router = useRouter()
+  const { user, toggleWishlist, isInWishlist, addToCart } = useStore()
   const inWishlist = isInWishlist(product.id)
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -23,13 +26,32 @@ export function ProductCard({ product }: ProductCardProps) {
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault()
+    if (!user) {
+      toast.error('Please log in to add items to your cart', {
+        action: {
+          label: 'Log In',
+          onClick: () => router.push('/login'),
+        },
+      })
+      return
+    }
     addToCart(product, product.sizes[0], product.colors[0])
   }
 
   const handleWishlist = (e: React.MouseEvent) => {
     e.preventDefault()
+    if (!user) {
+      toast.error('Please log in to save items to your wishlist', {
+        action: {
+          label: 'Log In',
+          onClick: () => router.push('/login'),
+        },
+      })
+      return
+    }
     toggleWishlist(product.id)
   }
+
 
   return (
     <Card className="group overflow-hidden border-0 shadow-md hover:shadow-xl transition-all duration-300 rounded-xl bg-white/60 backdrop-blur-sm">

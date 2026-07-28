@@ -35,6 +35,9 @@ class OrderOut(BaseModel):
     createdAt: datetime.datetime
     paymentMethod: str | None = None
     shippingAddress: Address | None = None
+    paymentStatus: str = "pending"
+    razorpayOrderId: str | None = None
+    razorpayPaymentId: str | None = None
 
 
 class OrderCreateResponse(BaseModel):
@@ -63,4 +66,7 @@ def order_to_out(order) -> OrderOut:
         createdAt=order.created_at,
         paymentMethod=order.payment_method,
         shippingAddress=order.shipping_address,
-    )
+        paymentStatus=getattr(order, "payment_status", "pending") or "pending",
+        razorpayOrderId=getattr(order, "razorpay_order_id", None),
+        razorpayPaymentId=getattr(order, "razorpay_payment_id", None),
+    )
